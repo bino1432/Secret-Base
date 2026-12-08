@@ -1,11 +1,19 @@
-import Header from "@/components/landingPageComponents/Header"
-import Main from "@/components/landingPageComponents/Main"
+import LandingHeader from "@/components/landing/LandingHeader";
+import Hero from "@/components/landing/Hero";
+import Features from "@/components/landing/Features";
+import HowItWorks from "@/components/landing/HowItWorks";
+import CallToAction from "@/components/landing/CallToAction";
 
 export default function Home() {
   return (
-    <main>
-      <Header></Header>
-      <Main></Main>
-    </main>
+    <>
+      <LandingHeader />
+      <main>
+        <Hero />
+        <Features />
+        <HowItWorks />
+        <CallToAction />
+      </main>
+    </>
   );
 }
