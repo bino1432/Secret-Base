@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { api, errorKey, isStatus, type ErrorKey } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n";
-import { setProfile, useAppState, useT } from "@/lib/store";
+import { setSession, useT } from "@/lib/store";
 import { TextField } from "@/components/ui/Field";
 import { btnPrimary } from "@/components/ui/styles";
 import { AuthHeading, AuthLayout, authCard, authInput } from "./AuthLayout";
 
 type SignupForm = { name: string; email: string; password: string; confirm: string; terms: boolean };
-type SignupError = "errName" | "errEmail" | "errPw" | "errPw2" | "errTerms";
+type SignupError = "errName" | "errEmail" | "errPw" | "errPw2" | "errTerms" | ErrorKey;
 
 const EMPTY: SignupForm = { name: "", email: "", password: "", confirm: "", terms: false };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,9 +29,9 @@ function validate(form: SignupForm): SignupError | null {
 export default function SignupScreen() {
   const t: Dictionary = useT();
   const router = useRouter();
-  const { profile } = useAppState();
   const [form, setForm] = useState<SignupForm>(EMPTY);
   const [error, setError] = useState<SignupError | null>(null);
+  const [sending, setSending] = useState(false);
 
   const set = <K extends keyof SignupForm>(key: K, value: SignupForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -41,16 +42,22 @@ export default function SignupScreen() {
     <AuthLayout>
       <form
         noValidate
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const err = validate(form);
           if (err) {
             setError(err);
             return;
           }
-          // Ainda sem back-end: a conta vira o perfil local e o usuário segue para os projetos.
-          setProfile({ ...profile, name: form.name.trim(), email: form.email.trim() });
-          router.push("/projetos");
+          setSending(true);
+          try {
+            const session = await api.register(form.name.trim(), form.email.trim(), form.password);
+            setSession(session.token, session.profile);
+            router.push("/projetos");
+          } catch (apiError) {
+            setError(isStatus(apiError, 409) ? "errEmailTaken" : errorKey(apiError));
+            setSending(false);
+          }
         }}
         className={`${authCard} max-w-[460px] gap-4`}
       >
@@ -108,7 +115,7 @@ export default function SignupScreen() {
           </p>
         )}
 
-        <button type="submit" className={`${btnPrimary} h-12`}>
+        <button type="submit" disabled={sending} className={`${btnPrimary} h-12 disabled:cursor-wait disabled:opacity-70`}>
           {t.signupBtn}
         </button>
         <p className="m-0 text-center text-sm text-muted">

@@ -1,11 +1,13 @@
 package com.bernardozapelini.secretbase.card.dto;
 
-import com.bernardozapelini.secretbase.column.BoardColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
+/** Corpo de POST /Card: o cartão entra no fim da coluna. */
 public record CardPostDTO(
-        String title,
-        String description,
-        Boolean checkbox,
-        BoardColumn boardColumn
+        @NotNull Integer columnId,
+        @NotBlank @Size(max = 200) String title,
+        @Size(max = 2000) String description,
+        @Size(max = 40) String tag
 ) {}

@@ -1,8 +1,8 @@
 "use client";
 
 import type { DragEvent } from "react";
-import type { Card } from "@/lib/data";
-import { useT } from "@/lib/store";
+import { initials, type Card } from "@/lib/data";
+import { useAppState, useT } from "@/lib/store";
 import { PencilIcon, TrashIcon } from "@/components/ui/Icons";
 
 type TaskCardProps = {
@@ -21,12 +21,14 @@ const smallIconBtn =
 
 export default function TaskCard({ card, dragging, onDragStart, onDragEnd, onDropBefore, onEdit, onDelete }: TaskCardProps) {
   const t = useT();
+  // Por enquanto cada quadro tem um único dono, então o responsável é o usuário logado.
+  const who = initials(useAppState().profile?.name ?? "");
 
   return (
     <article
       draggable
       onDragStart={(e: DragEvent) => {
-        e.dataTransfer.setData("text/plain", card.id);
+        e.dataTransfer.setData("text/plain", String(card.id));
         e.dataTransfer.effectAllowed = "move";
         onDragStart();
       }}
@@ -45,7 +47,7 @@ export default function TaskCard({ card, dragging, onDragStart, onDragEnd, onDro
       <p className="m-0 text-sm leading-[1.4] font-semibold">{card.title}</p>
       <div className="flex items-center justify-between">
         <span className="flex size-7 items-center justify-center rounded-full bg-col text-[11px] font-bold text-muted">
-          {card.who || "?"}
+          {who}
         </span>
         <div className="flex">
           <button type="button" aria-label={`${t.edit}: ${card.title}`} onClick={onEdit} className={smallIconBtn}>

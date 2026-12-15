@@ -1,13 +1,9 @@
 package com.bernardozapelini.secretbase.user;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.NonNull;
 
 @Entity
 @AllArgsConstructor
@@ -16,10 +12,14 @@ import lombok.NonNull;
 public class User {
 
     @Id
-    @NonNull
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
     private String name;
+    @Column(unique = true)
     private String email;
+    /** Hash BCrypt — nunca a senha em texto. */
     private String password;
+    private String role;
+    @Column(length = 1000)
+    private String bio;
 }

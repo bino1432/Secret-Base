@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { newId, type Project } from "@/lib/data";
-import { addProject, deleteProject, updateProject, useAppState, useT } from "@/lib/store";
+import { useEffect, useState } from "react";
+import { api, errorKey, type ErrorKey } from "@/lib/api";
+import type { Project, ProjectInput } from "@/lib/data";
+import { useT } from "@/lib/store";
 import { PlusIcon, SearchIcon } from "@/components/ui/Icons";
 import { ConfirmDialog } from "@/components/ui/Modal";
+import { ErrorBanner, Loading } from "@/components/ui/Status";
 import { btnPrimary } from "@/components/ui/styles";
 import ProjectCard from "./ProjectCard";
 import ProjectModal from "./ProjectModal";
@@ -13,12 +15,45 @@ type ModalState = { kind: "new" } | { kind: "edit"; project: Project } | { kind:
 
 export default function ProjectsScreen() {
   const t = useT();
-  const { projects } = useAppState();
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listProjects()
+      .then((list) => {
+        if (!cancelled) setProjects(list);
+      })
+      .catch(() => {
+        if (!cancelled) setError("errLoad");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  const reload = () => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  };
+
+  /** Roda a chamada à API; se falhar, mostra o erro. O modal fecha nos dois casos. */
+  const run = async (action: () => Promise<void>) => {
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(errorKey(err));
+    }
+    setModal(null);
+  };
+
   const q = query.trim().toLowerCase();
-  const visible = projects.filter((p) => !q || p.name.toLowerCase().includes(q));
+  const visible = (projects ?? []).filter((p) => !q || p.name.toLowerCase().includes(q));
   const close = () => setModal(null);
 
   return (
@@ -40,14 +75,23 @@ export default function ProjectsScreen() {
               className="w-[180px] border-0 bg-transparent text-fg outline-none"
             />
           </label>
-          <button type="button" onClick={() => setModal({ kind: "new" })} className={`${btnPrimary} h-11`}>
+          <button
+            type="button"
+            disabled={projects === null}
+            onClick={() => setModal({ kind: "new" })}
+            className={`${btnPrimary} h-11 disabled:opacity-70`}
+          >
             <PlusIcon />
             {t.newProject}
           </button>
         </div>
       </div>
 
-      {visible.length > 0 ? (
+      {error && <ErrorBanner message={t[error]} onRetry={projects === null ? reload : undefined} />}
+
+      {projects === null ? (
+        !error && <Loading />
+      ) : visible.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-[18px]">
           {visible.map((project) => (
             <ProjectCard
@@ -66,18 +110,12 @@ export default function ProjectsScreen() {
         <ProjectModal
           mode="new"
           onClose={close}
-          onSave={(form) => {
-            addProject({
-              id: newId("p"),
-              ...form,
-              columns: [
-                { id: newId("c"), title: t.colTodo, cards: [] },
-                { id: newId("c"), title: t.colDoing, cards: [] },
-                { id: newId("c"), title: t.colDone, cards: [] },
-              ],
-            });
-            close();
-          }}
+          onSave={(form: ProjectInput) =>
+            run(async () => {
+              const created = await api.createProject(form, [t.colTodo, t.colDoing, t.colDone]);
+              setProjects((list) => [...(list ?? []), created]);
+            })
+          }
         />
       )}
 
@@ -86,10 +124,12 @@ export default function ProjectsScreen() {
           mode="edit"
           initial={{ name: modal.project.name, desc: modal.project.desc, color: modal.project.color }}
           onClose={close}
-          onSave={(form) => {
-            updateProject(modal.project.id, (p) => ({ ...p, ...form }));
-            close();
-          }}
+          onSave={(form) =>
+            run(async () => {
+              const updated = await api.updateProject(modal.project.id, form);
+              setProjects((list) => (list ?? []).map((p) => (p.id === updated.id ? updated : p)));
+            })
+          }
         />
       )}
 
@@ -100,10 +140,12 @@ export default function ProjectsScreen() {
           confirmLabel={t.del}
           cancelLabel={t.cancel}
           onClose={close}
-          onConfirm={() => {
-            deleteProject(modal.project.id);
-            close();
-          }}
+          onConfirm={() =>
+            run(async () => {
+              await api.deleteProject(modal.project.id);
+              setProjects((list) => (list ?? []).filter((p) => p.id !== modal.project.id));
+            })
+          }
         />
       )}
     </div>
