@@ -8,7 +8,7 @@ import TaskCard from "./TaskCard";
 
 type BoardColumnProps = {
   column: Column;
-  draggingCardId: string | null;
+  draggingCardId: number | null;
   isDropTarget: boolean;
   /** Texto em edição do título (null = não está renomeando). */
   titleDraft: string | null;
@@ -24,7 +24,7 @@ type BoardColumnProps = {
   onAddCard: () => void;
   onCancelAddCard: () => void;
   onDragOverColumn: () => void;
-  onDropCard: (beforeCardId: string | null) => void;
+  onDropCard: (beforeCardId: number | null) => void;
   onCardDragStart: (card: Card) => void;
   onCardDragEnd: () => void;
   onEditCard: (card: Card) => void;

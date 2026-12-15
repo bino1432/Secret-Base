@@ -18,7 +18,11 @@ public class Board {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
     private String title;
+    @Column(length = 1000)
+    private String description;
+    /** Cor do projeto em hexadecimal, ex.: #301D9E. */
+    private String color;
     private LocalDateTime createdAt;
-    @ManyToOne
+    @ManyToOne(optional = false)
     private User user;
 }

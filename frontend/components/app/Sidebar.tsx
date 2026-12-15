@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { initials } from "@/lib/data";
-import { useAppState, useT } from "@/lib/store";
+import { logout, useAppState, useT } from "@/lib/store";
 import { Brand } from "@/components/ui/Brand";
 import { BoardIcon, LogoutIcon, UserIcon } from "@/components/ui/Icons";
 import { LanguageSelect, ThemeToggle } from "@/components/ui/PreferenceControls";
@@ -69,15 +69,16 @@ export default function Sidebar() {
 
       <div className="flex items-center gap-2.5 border-t border-line px-2 pt-2.5">
         <div className="flex size-9 flex-none items-center justify-center rounded-full bg-soft text-[13px] font-bold text-accent">
-          {initials(profile.name)}
+          {initials(profile?.name ?? "")}
         </div>
         <div className="min-w-0 flex-1 text-[13px] leading-[1.3]">
-          <div className="truncate font-semibold">{profile.name}</div>
-          <div className="truncate text-muted">{profile.email}</div>
+          <div className="truncate font-semibold">{profile?.name}</div>
+          <div className="truncate text-muted">{profile?.email}</div>
         </div>
-        <Link href="/" aria-label={t.logout} title={t.logout} className={btnIcon}>
+        {/* Sem token, a área logada manda para /entrar. */}
+        <button type="button" onClick={logout} aria-label={t.logout} title={t.logout} className={btnIcon}>
           <LogoutIcon />
-        </Link>
+        </button>
       </div>
     </aside>
   );

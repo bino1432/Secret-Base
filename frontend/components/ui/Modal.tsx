@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { btnOutline } from "./styles";
 
 type ModalProps = {
@@ -76,6 +76,7 @@ type ConfirmDialogProps = {
 };
 
 export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, onConfirm, onClose }: ConfirmDialogProps) {
+  const [busy, setBusy] = useState(false);
   return (
     <Modal title={title} onClose={onClose} role="alertdialog" maxWidth={420}>
       <p className="m-0 -mt-1 text-muted">{description}</p>
@@ -85,8 +86,12 @@ export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, o
         </button>
         <button
           type="button"
-          onClick={onConfirm}
-          className="h-11 cursor-pointer rounded-[10px] border-0 bg-[#B42318] px-[18px] font-semibold text-white transition-colors hover:bg-[#912018]"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            onConfirm();
+          }}
+          className="h-11 cursor-pointer rounded-[10px] border-0 bg-[#B42318] px-[18px] font-semibold text-white transition-colors hover:bg-[#912018] disabled:opacity-70"
         >
           {confirmLabel}
         </button>

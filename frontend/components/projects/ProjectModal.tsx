@@ -1,24 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { SWATCHES } from "@/lib/data";
+import { SWATCHES, type ProjectInput } from "@/lib/data";
 import { useT } from "@/lib/store";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { btnOutline, btnPrimary } from "@/components/ui/styles";
 
-export type ProjectForm = { name: string; desc: string; color: string };
+type ProjectForm = ProjectInput;
 
 type ProjectModalProps = {
   mode: "new" | "edit";
   initial?: ProjectForm;
-  onSave: (form: ProjectForm) => void;
+  onSave: (form: ProjectForm) => void | Promise<void>;
   onClose: () => void;
 };
 
 export default function ProjectModal({ mode, initial, onSave, onClose }: ProjectModalProps) {
   const t = useT();
   const [form, setForm] = useState<ProjectForm>(initial ?? { name: "", desc: "", color: SWATCHES[0] });
+  // Evita criar o projeto duas vezes com cliques repetidos enquanto a API responde.
+  const [saving, setSaving] = useState(false);
   const title = mode === "edit" ? t.editProject : t.newProject;
 
   return (
@@ -27,7 +29,9 @@ export default function ProjectModal({ mode, initial, onSave, onClose }: Project
       onClose={onClose}
       onSubmit={() => {
         const name = form.name.trim();
-        if (name) onSave({ ...form, name });
+        if (!name || saving) return;
+        setSaving(true);
+        onSave({ ...form, name });
       }}
     >
       <TextField label={t.name} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -55,7 +59,7 @@ export default function ProjectModal({ mode, initial, onSave, onClose }: Project
         <button type="button" onClick={onClose} className={`${btnOutline} h-11`}>
           {t.cancel}
         </button>
-        <button type="submit" className={`${btnPrimary} h-11 px-5`}>
+        <button type="submit" disabled={saving} className={`${btnPrimary} h-11 px-5 disabled:opacity-70`}>
           {t.save}
         </button>
       </div>

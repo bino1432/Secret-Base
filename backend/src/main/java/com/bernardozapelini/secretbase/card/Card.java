@@ -16,8 +16,13 @@ public class Card {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
     private String title;
+    @Column(length = 2000)
     private String description;
+    /** Etiqueta curta mostrada no cartão, ex.: "Design". */
+    private String tag;
     private Boolean checkbox;
-    @ManyToOne
+    /** Ordem do cartão dentro da coluna (0, 1, 2...). */
+    private Integer position;
+    @ManyToOne(optional = false)
     private BoardColumn boardColumn;
 }

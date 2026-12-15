@@ -1,26 +1,47 @@
 "use client";
 
 import { useState } from "react";
+import { api, errorKey, isStatus, type ErrorKey } from "@/lib/api";
 import { initials, type Profile } from "@/lib/data";
 import { LANGUAGES, type Lang } from "@/lib/i18n";
 import { setLang, setProfile, setTheme, useAppState, useT, type Theme } from "@/lib/store";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { CheckIcon } from "@/components/ui/Icons";
+import { ErrorBanner } from "@/components/ui/Status";
 import { btnPrimary, inputBase } from "@/components/ui/styles";
 
+type ProfileForm = Omit<Profile, "id">;
+
+const EMPTY_FORM: ProfileForm = { name: "", email: "", role: "", bio: "" };
 const card = "flex flex-col rounded-2xl border border-line bg-surface p-6";
 
 export default function ProfileScreen() {
   const t = useT();
   const { profile, theme, lang } = useAppState();
-  // Rascunho local: só é gravado ao clicar em "Salvar alterações".
-  const [draft, setDraft] = useState<Profile | null>(null);
+  // Rascunho local: só é enviado ao back-end ao clicar em "Salvar alterações".
+  const [draft, setDraft] = useState<ProfileForm | null>(null);
   const [saved, setSaved] = useState(false);
-  const form = draft ?? profile;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const form: ProfileForm = draft ?? profile ?? EMPTY_FORM;
 
-  const change = (key: keyof Profile) => (e: { target: { value: string } }) => {
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      setProfile(await api.updateMe({ ...form, name: form.name.trim(), email: form.email.trim() }));
+      setDraft(null);
+      setSaved(true);
+    } catch (err) {
+      setError(isStatus(err, 409) ? "errEmailTaken" : errorKey(err));
+    }
+    setSaving(false);
+  };
+
+  const change = (key: keyof ProfileForm) => (e: { target: { value: string } }) => {
     setDraft({ ...form, [key]: e.target.value });
     setSaved(false);
+    setError(null);
   };
 
   return (
@@ -96,15 +117,14 @@ export default function ProfileScreen() {
         </div>
       </section>
 
+      {error && <ErrorBanner message={t[error]} />}
+
       <div className="flex flex-wrap items-center gap-3.5">
         <button
           type="button"
-          onClick={() => {
-            setProfile(form);
-            setDraft(null);
-            setSaved(true);
-          }}
-          className={`${btnPrimary} h-[46px] px-[22px]`}
+          disabled={saving || !form.name.trim() || !form.email.trim()}
+          onClick={save}
+          className={`${btnPrimary} h-[46px] px-[22px] disabled:opacity-70`}
         >
           {t.saveChanges}
         </button>

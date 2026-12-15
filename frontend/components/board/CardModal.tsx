@@ -9,7 +9,7 @@ import { btnOutline, btnPrimary } from "@/components/ui/styles";
 
 type CardModalProps = {
   card: Card;
-  onSave: (changes: Pick<Card, "title" | "desc" | "tag">) => void;
+  onSave: (changes: Pick<Card, "title" | "desc" | "tag">) => void | Promise<void>;
   onDelete: () => void;
   onClose: () => void;
 };
@@ -17,6 +17,7 @@ type CardModalProps = {
 export default function CardModal({ card, onSave, onDelete, onClose }: CardModalProps) {
   const t = useT();
   const [form, setForm] = useState({ title: card.title, desc: card.desc, tag: card.tag });
+  const [saving, setSaving] = useState(false);
 
   return (
     <Modal
@@ -25,7 +26,9 @@ export default function CardModal({ card, onSave, onDelete, onClose }: CardModal
       onClose={onClose}
       onSubmit={() => {
         const title = form.title.trim();
-        if (title) onSave({ title, desc: form.desc, tag: form.tag.trim() });
+        if (!title || saving) return;
+        setSaving(true);
+        onSave({ title, desc: form.desc, tag: form.tag.trim() });
       }}
     >
       <TextField label={t.title} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -43,7 +46,7 @@ export default function CardModal({ card, onSave, onDelete, onClose }: CardModal
           <button type="button" onClick={onClose} className={`${btnOutline} h-11`}>
             {t.cancel}
           </button>
-          <button type="submit" className={`${btnPrimary} h-11 px-5`}>
+          <button type="submit" disabled={saving} className={`${btnPrimary} h-11 px-5 disabled:opacity-70`}>
             {t.save}
           </button>
         </div>

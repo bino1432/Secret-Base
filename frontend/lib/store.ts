@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { DEFAULT_PROFILE, STORAGE_KEY, seedProjects, type Profile, type Project } from "./data";
+import { STORAGE_KEY, type Profile } from "./data";
 import { DICTIONARIES, type Lang } from "./i18n";
 
 export type Theme = "light" | "dark";
@@ -7,16 +7,13 @@ export type Theme = "light" | "dark";
 export type AppState = {
   theme: Theme;
   lang: Lang;
-  projects: Project[];
-  profile: Profile;
+  /** Token JWT devolvido pelo back-end no login/cadastro (null = deslogado). */
+  token: string | null;
+  /** Usuário logado, carregado de /User/me. Não é salvo no navegador. */
+  profile: Profile | null;
 };
 
-const DEFAULT_STATE: AppState = {
-  theme: "light",
-  lang: "pt",
-  projects: seedProjects(),
-  profile: DEFAULT_PROFILE,
-};
+const DEFAULT_STATE: AppState = { theme: "light", lang: "pt", token: null, profile: null };
 
 let state: AppState = DEFAULT_STATE;
 let loaded = false;
@@ -30,10 +27,10 @@ function load() {
     if (!raw) return;
     const saved = JSON.parse(raw) as Partial<AppState>;
     state = {
+      ...DEFAULT_STATE,
       theme: saved.theme === "dark" ? "dark" : "light",
       lang: saved.lang && saved.lang in DICTIONARIES ? saved.lang : "pt",
-      projects: Array.isArray(saved.projects) ? saved.projects : DEFAULT_STATE.projects,
-      profile: { ...DEFAULT_PROFILE, ...saved.profile },
+      token: typeof saved.token === "string" ? saved.token : null,
     };
   } catch {
     // Dados salvos inválidos: segue com o estado padrão.
@@ -56,13 +53,14 @@ function getServerSnapshot() {
   return DEFAULT_STATE;
 }
 
-/** Atualiza o estado global e o salva no navegador. */
+/** Atualiza o estado global e salva tema, idioma e token no navegador. */
 export function updateState(patch: Partial<AppState> | ((current: AppState) => Partial<AppState>)) {
   load();
   const changes = typeof patch === "function" ? patch(state) : patch;
   state = { ...state, ...changes };
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const { theme, lang, token } = state;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme, lang, token }));
   } catch {
     // Armazenamento indisponível (aba anônima etc.): mantém só em memória.
   }
@@ -88,21 +86,17 @@ export function useHydrated() {
   );
 }
 
+/** Token atual, para quem está fora do React (a camada de API). */
+export function getToken() {
+  load();
+  return state.token;
+}
+
 // ---- Ações -------------------------------------------------------------
 
 export const setTheme = (theme: Theme) => updateState({ theme });
 export const toggleTheme = () => updateState((s) => ({ theme: s.theme === "light" ? "dark" : "light" }));
 export const setLang = (lang: Lang) => updateState({ lang });
 export const setProfile = (profile: Profile) => updateState({ profile });
-
-export function addProject(project: Project) {
-  updateState((s) => ({ projects: [...s.projects, project] }));
-}
-
-export function updateProject(id: string, fn: (project: Project) => Project) {
-  updateState((s) => ({ projects: s.projects.map((p) => (p.id === id ? fn(p) : p)) }));
-}
-
-export function deleteProject(id: string) {
-  updateState((s) => ({ projects: s.projects.filter((p) => p.id !== id) }));
-}
+export const setSession = (token: string, profile: Profile) => updateState({ token, profile });
+export const logout = () => updateState({ token: null, profile: null });
