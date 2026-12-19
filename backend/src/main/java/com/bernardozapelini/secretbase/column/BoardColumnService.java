@@ -4,6 +4,7 @@ import com.bernardozapelini.secretbase.board.Board;
 import com.bernardozapelini.secretbase.board.BoardService;
 import com.bernardozapelini.secretbase.card.CardRepository;
 import com.bernardozapelini.secretbase.card.dto.CardResponse;
+import com.bernardozapelini.secretbase.column.dto.BoardColumnMoveDTO;
 import com.bernardozapelini.secretbase.column.dto.BoardColumnPostDTO;
 import com.bernardozapelini.secretbase.column.dto.BoardColumnPutDTO;
 import com.bernardozapelini.secretbase.column.dto.BoardColumnResponse;
@@ -12,6 +13,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @AllArgsConstructor
@@ -49,12 +53,33 @@ public class BoardColumnService {
         return toResponse(repository.save(column));
     }
 
+    /** Move a coluna para {@code dto.position()} e renumera as colunas do quadro (0, 1, 2...). */
+    @Transactional
+    public BoardColumnResponse move(Integer id, BoardColumnMoveDTO dto, Integer userId) {
+        BoardColumn column = findOwned(id, userId);
+        List<BoardColumn> columns = new ArrayList<>(
+                repository.findByBoardIdOrderByPositionAscIdAsc(column.getBoard().getId()));
+        columns.removeIf(c -> c.getId().equals(id));
+        columns.add(Math.min(dto.position(), columns.size()), column);
+        renumber(columns);
+        return toResponse(column);
+    }
+
     /** Apaga a coluna junto com os cartões dela. */
     @Transactional
     public void delete(Integer id, Integer userId) {
         BoardColumn column = findOwned(id, userId);
         cardRepository.deleteByBoardColumnId(id);
         repository.delete(column);
+        List<BoardColumn> remaining = new ArrayList<>(
+                repository.findByBoardIdOrderByPositionAscIdAsc(column.getBoard().getId()));
+        remaining.removeIf(c -> c.getId().equals(id));
+        renumber(remaining);
+    }
+
+    private void renumber(List<BoardColumn> columns) {
+        for (int i = 0; i < columns.size(); i++) columns.get(i).setPosition(i);
+        repository.saveAll(columns);
     }
 
     private BoardColumnResponse toResponse(BoardColumn column) {

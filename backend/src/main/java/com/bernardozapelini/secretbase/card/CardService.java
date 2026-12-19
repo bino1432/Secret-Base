@@ -86,7 +86,13 @@ public class CardService {
 
     @Transactional
     public void delete(Integer id, Integer userId) {
-        repository.delete(findOwned(id, userId));
+        Card card = findOwned(id, userId);
+        repository.delete(card);
+        // Fecha o buraco: os cartões restantes da coluna voltam a ser 0, 1, 2...
+        List<Card> remaining = new ArrayList<>(
+                repository.findByBoardColumnIdOrderByPositionAscIdAsc(card.getBoardColumn().getId()));
+        remaining.removeIf(c -> c.getId().equals(id));
+        renumber(remaining);
     }
 
     private void renumber(List<Card> cards) {

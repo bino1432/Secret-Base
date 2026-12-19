@@ -1,6 +1,7 @@
 package com.bernardozapelini.secretbase.column;
 
 import com.bernardozapelini.secretbase.auth.CurrentUser;
+import com.bernardozapelini.secretbase.column.dto.BoardColumnMoveDTO;
 import com.bernardozapelini.secretbase.column.dto.BoardColumnPostDTO;
 import com.bernardozapelini.secretbase.column.dto.BoardColumnPutDTO;
 import com.bernardozapelini.secretbase.column.dto.BoardColumnResponse;
@@ -34,6 +35,12 @@ public class BoardColumnController {
     public ResponseEntity<BoardColumnResponse> updateBoardColumn(@AuthenticationPrincipal Jwt jwt, @PathVariable Integer id,
                                                                  @Valid @RequestBody BoardColumnPutDTO dto) {
         return ResponseEntity.ok(service.update(id, dto, CurrentUser.id(jwt)));
+    }
+
+    @PutMapping("/{id}/move")
+    public ResponseEntity<BoardColumnResponse> moveBoardColumn(@AuthenticationPrincipal Jwt jwt, @PathVariable Integer id,
+                                                               @Valid @RequestBody BoardColumnMoveDTO dto) {
+        return ResponseEntity.ok(service.move(id, dto, CurrentUser.id(jwt)));
     }
 
     @DeleteMapping("/{id}")

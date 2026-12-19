@@ -1,14 +1,20 @@
 "use client";
 
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { Card, Column } from "@/lib/data";
+import { LIMITS } from "@/lib/limits";
 import { useT } from "@/lib/store";
-import { CheckIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/ui/Icons";
+import { CheckIcon, GripIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/ui/Icons";
 import { btnGhost } from "@/components/ui/styles";
-import TaskCard from "./TaskCard";
+import TaskCard, { cardDndId } from "./TaskCard";
+
+/** Id da coluna para o dnd-kit. */
+export const columnDndId = (id: number) => `col-${id}`;
 
 type BoardColumnProps = {
   column: Column;
-  draggingCardId: number | null;
+  /** Um cartão sendo arrastado está nesta coluna agora (destaca a borda). */
   isDropTarget: boolean;
   /** Texto em edição do título (null = não está renomeando). */
   titleDraft: string | null;
@@ -23,10 +29,6 @@ type BoardColumnProps = {
   onStartAddCard: () => void;
   onAddCard: () => void;
   onCancelAddCard: () => void;
-  onDragOverColumn: () => void;
-  onDropCard: (beforeCardId: number | null) => void;
-  onCardDragStart: (card: Card) => void;
-  onCardDragEnd: () => void;
   onEditCard: (card: Card) => void;
   onDeleteCard: (card: Card) => void;
 };
@@ -37,23 +39,36 @@ const smallIconBtn =
 export default function BoardColumn(props: BoardColumnProps) {
   const t = useT();
   const { column, titleDraft, cardDraft } = props;
+  // A coluna inteira recebe cartões, mas só é arrastada pela alça (para não brigar com os cartões).
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: columnDndId(column.id),
+    data: { type: "column" },
+  });
 
   return (
     <section
+      ref={setNodeRef}
       aria-label={column.title}
-      onDragOver={(e) => {
-        e.preventDefault();
-        props.onDragOverColumn();
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        props.onDropCard(null);
-      }}
       className="box-border flex min-h-[200px] flex-[0_0_300px] flex-col gap-2.5 rounded-2xl border-2 border-dashed bg-col p-3 transition-colors"
-      style={{ borderColor: props.isDropTarget ? "var(--primary)" : "transparent" }}
+      style={{
+        borderColor: props.isDropTarget ? "var(--primary)" : "transparent",
+        transform: CSS.Translate.toString(transform),
+        transition,
+        opacity: isDragging ? 0.5 : 1,
+      }}
     >
       {titleDraft === null ? (
-        <div className="flex items-center gap-1.5 pl-1">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`${t.dragColumn}: ${column.title}`}
+            className={`${smallIconBtn} size-8 cursor-grab touch-none active:cursor-grabbing`}
+          >
+            <GripIcon />
+          </button>
           <h2 className="m-0 min-w-0 flex-1 truncate text-[15px] font-bold">{column.title}</h2>
           <span className="box-border flex h-6 min-w-6 items-center justify-center rounded-full bg-surface px-1.5 text-xs font-semibold text-muted">
             {column.cards.length}
@@ -70,6 +85,7 @@ export default function BoardColumn(props: BoardColumnProps) {
           <input
             aria-label={t.rename}
             autoFocus
+            maxLength={LIMITS.columnTitle}
             value={titleDraft}
             onChange={(e) => props.onTitleDraftChange(e.target.value)}
             onKeyDown={(e) => {
@@ -92,18 +108,17 @@ export default function BoardColumn(props: BoardColumnProps) {
         </div>
       )}
 
-      {column.cards.map((card) => (
-        <TaskCard
-          key={card.id}
-          card={card}
-          dragging={props.draggingCardId === card.id}
-          onDragStart={() => props.onCardDragStart(card)}
-          onDragEnd={props.onCardDragEnd}
-          onDropBefore={() => props.onDropCard(card.id)}
-          onEdit={() => props.onEditCard(card)}
-          onDelete={() => props.onDeleteCard(card)}
-        />
-      ))}
+      <SortableContext items={column.cards.map((card) => cardDndId(card.id))} strategy={verticalListSortingStrategy}>
+        {column.cards.map((card) => (
+          <TaskCard
+            key={card.id}
+            card={card}
+            columnId={column.id}
+            onEdit={() => props.onEditCard(card)}
+            onDelete={() => props.onDeleteCard(card)}
+          />
+        ))}
+      </SortableContext>
 
       {cardDraft !== null ? (
         <div className="flex flex-col gap-2">
@@ -111,6 +126,7 @@ export default function BoardColumn(props: BoardColumnProps) {
             aria-label={t.cardTitlePh}
             placeholder={t.cardTitlePh}
             autoFocus
+            maxLength={LIMITS.cardTitle}
             value={cardDraft}
             onChange={(e) => props.onCardDraftChange(e.target.value)}
             onKeyDown={(e) => {

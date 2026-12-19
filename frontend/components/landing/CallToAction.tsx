@@ -23,7 +23,17 @@ export default function CallToAction() {
       </section>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-[1200px] p-6 text-sm text-muted">{t.footer}</div>
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 p-6 text-sm text-muted">
+          <span>{t.footer}</span>
+          <nav className="flex gap-4">
+            <Link href="/termos" className="text-muted hover:text-fg">
+              {t.legalTerms}
+            </Link>
+            <Link href="/privacidade" className="text-muted hover:text-fg">
+              {t.legalPrivacy}
+            </Link>
+          </nav>
+        </div>
       </footer>
     </>
   );

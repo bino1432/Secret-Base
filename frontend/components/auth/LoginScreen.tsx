@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, errorKey, isStatus, type ErrorKey } from "@/lib/api";
+import { LIMITS } from "@/lib/limits";
 import { setSession, useT } from "@/lib/store";
 import { TextField } from "@/components/ui/Field";
 import { btnPrimary } from "@/components/ui/styles";
@@ -36,8 +37,8 @@ export default function LoginScreen() {
         className={`${authCard} max-w-[420px] gap-[18px]`}
       >
         <AuthHeading title={t.loginTitle} subtitle={t.loginSub} />
-        <TextField label={t.email} type="email" name="email" required autoComplete="email" placeholder="voce@email.com" inputClassName={authInput} />
-        <TextField label={t.password} type="password" name="password" required autoComplete="current-password" inputClassName={authInput} />
+        <TextField label={t.email} type="email" name="email" required maxLength={LIMITS.email} autoComplete="email" placeholder="voce@email.com" inputClassName={authInput} />
+        <TextField label={t.password} type="password" name="password" required maxLength={LIMITS.passwordMax} autoComplete="current-password" inputClassName={authInput} />
         {error && (
           <p role="alert" className="m-0 rounded-[10px] bg-soft px-3 py-2.5 text-sm font-semibold text-danger">
             {t[error]}

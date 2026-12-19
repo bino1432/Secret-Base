@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, errorKey, isStatus, type ErrorKey } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n";
+import { LIMITS, passwordTooLong } from "@/lib/limits";
 import { setSession, useT } from "@/lib/store";
 import { TextField } from "@/components/ui/Field";
 import { btnPrimary } from "@/components/ui/styles";
 import { AuthHeading, AuthLayout, authCard, authInput } from "./AuthLayout";
 
 type SignupForm = { name: string; email: string; password: string; confirm: string; terms: boolean };
-type SignupError = "errName" | "errEmail" | "errPw" | "errPw2" | "errTerms" | ErrorKey;
+type SignupError = "errName" | "errEmail" | "errPw" | "errPwLong" | "errPw2" | "errTerms" | ErrorKey;
 
 const EMPTY: SignupForm = { name: "", email: "", password: "", confirm: "", terms: false };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -20,7 +21,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function validate(form: SignupForm): SignupError | null {
   if (!form.name.trim()) return "errName";
   if (!EMAIL_RE.test(form.email.trim())) return "errEmail";
-  if (form.password.length < 8) return "errPw";
+  if (form.password.length < LIMITS.passwordMin) return "errPw";
+  if (passwordTooLong(form.password)) return "errPwLong";
   if (form.password !== form.confirm) return "errPw2";
   if (!form.terms) return "errTerms";
   return null;
@@ -66,6 +68,7 @@ export default function SignupScreen() {
         <TextField
           label={t.fullName}
           autoComplete="name"
+          maxLength={LIMITS.userName}
           value={form.name}
           onChange={(e) => set("name", e.target.value)}
           inputClassName={authInput}
@@ -74,6 +77,7 @@ export default function SignupScreen() {
           label={t.email}
           type="email"
           autoComplete="email"
+          maxLength={LIMITS.email}
           placeholder="voce@email.com"
           value={form.email}
           onChange={(e) => set("email", e.target.value)}
@@ -84,6 +88,7 @@ export default function SignupScreen() {
             label={t.password}
             type="password"
             autoComplete="new-password"
+            maxLength={LIMITS.passwordMax}
             value={form.password}
             onChange={(e) => set("password", e.target.value)}
             inputClassName={authInput}
@@ -92,6 +97,7 @@ export default function SignupScreen() {
             label={t.confirmPassword}
             type="password"
             autoComplete="new-password"
+            maxLength={LIMITS.passwordMax}
             value={form.confirm}
             onChange={(e) => set("confirm", e.target.value)}
             inputClassName={authInput}
@@ -106,7 +112,18 @@ export default function SignupScreen() {
             onChange={(e) => set("terms", e.target.checked)}
             className="mt-px size-[18px] flex-none accent-primary"
           />
-          {t.terms}
+          <span>
+            {t.termsPre}
+            {/* Abre em outra aba para não perder o que já foi preenchido. */}
+            <Link href="/termos" target="_blank" className="font-semibold text-accent">
+              {t.termsLink}
+            </Link>
+            {t.termsAnd}
+            <Link href="/privacidade" target="_blank" className="font-semibold text-accent">
+              {t.privacyLink}
+            </Link>
+            {t.termsPost}
+          </span>
         </label>
 
         {error && (

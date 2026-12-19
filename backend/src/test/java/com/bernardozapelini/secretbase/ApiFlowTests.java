@@ -78,6 +78,91 @@ class ApiFlowTests {
     }
 
     @Test
+    void errorsCarryTheirMessage() throws Exception {
+        String email = "dup-" + UUID.randomUUID() + "@email.com";
+        register(email);
+        send(post("/auth/register"), null, "{\"name\":\"X\",\"email\":\"" + email + "\",\"password\":\"12345678\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", is("E-mail já cadastrado")));
+    }
+
+    @Test
+    void healthIsPublic() throws Exception {
+        send(get("/actuator/health"), null, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("UP")));
+    }
+
+    @Test
+    void passwordOver72BytesIsRejected() throws Exception {
+        // 40 caracteres, mas 80 bytes em UTF-8: passa no @Size e o BCrypt recusaria com 500.
+        String password = "é".repeat(40);
+        send(post("/auth/register"), null,
+                "{\"name\":\"X\",\"email\":\"long-" + UUID.randomUUID() + "@a.com\",\"password\":\"" + password + "\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void accountFlow() throws Exception {
+        String email = "conta-" + UUID.randomUUID() + "@email.com";
+        String oldToken = register(email);
+        send(post("/Board"), oldToken, "{\"title\":\"Meu\",\"columns\":[\"A\"]}").andExpect(status().isCreated());
+
+        send(put("/User/me/password"), oldToken, "{\"currentPassword\":\"errada123\",\"newPassword\":\"novasenha1\"}")
+                .andExpect(status().isForbidden());
+        String newToken = JsonPath.read(body(send(put("/User/me/password"), oldToken,
+                "{\"currentPassword\":\"12345678\",\"newPassword\":\"novasenha1\"}").andExpect(status().isOk())), "$.token");
+
+        // Trocar a senha encerra as outras sessões.
+        send(get("/User/me"), oldToken, null).andExpect(status().isUnauthorized());
+        send(get("/User/me"), newToken, null).andExpect(status().isOk());
+        send(post("/auth/login"), null, "{\"email\":\"" + email + "\",\"password\":\"12345678\"}")
+                .andExpect(status().isUnauthorized());
+        send(post("/auth/login"), null, "{\"email\":\"" + email + "\",\"password\":\"novasenha1\"}")
+                .andExpect(status().isOk());
+
+        send(delete("/User/me"), newToken, "{\"password\":\"errada123\"}").andExpect(status().isForbidden());
+        send(delete("/User/me"), newToken, "{\"password\":\"novasenha1\"}").andExpect(status().isNoContent());
+        send(get("/User/me"), newToken, null).andExpect(status().isUnauthorized());
+        send(post("/auth/login"), null, "{\"email\":\"" + email + "\",\"password\":\"novasenha1\"}")
+                .andExpect(status().isUnauthorized());
+        // O e-mail fica livre de novo.
+        register(email);
+    }
+
+    @Test
+    void positionsStayContiguous() throws Exception {
+        String token = register("pos-" + UUID.randomUUID() + "@email.com");
+        String board = body(send(post("/Board"), token, "{\"title\":\"P\",\"columns\":[\"A\",\"B\",\"C\"]}"));
+        int boardId = JsonPath.read(board, "$.id");
+        int a = JsonPath.read(board, "$.columns[0].id");
+        int c = JsonPath.read(board, "$.columns[2].id");
+
+        int[] cards = new int[3];
+        for (int i = 0; i < 3; i++) {
+            cards[i] = JsonPath.read(body(send(post("/Card"), token, "{\"columnId\":" + a + ",\"title\":\"T" + i + "\"}")), "$.id");
+        }
+        // Apagar o primeiro cartão renumera os outros; o próximo entra no fim sem repetir posição.
+        send(delete("/Card/" + cards[0]), token, null).andExpect(status().isNoContent());
+        send(post("/Card"), token, "{\"columnId\":" + a + ",\"title\":\"T3\"}").andExpect(jsonPath("$.position", is(2)));
+        send(get("/BoardColumn/" + a), token, null)
+                .andExpect(jsonPath("$.cards[*].title", is(java.util.List.of("T1", "T2", "T3"))))
+                .andExpect(jsonPath("$.cards[*].position", is(java.util.List.of(0, 1, 2))));
+
+        // Reordenar colunas: C vai para o começo.
+        send(put("/BoardColumn/" + c + "/move"), token, "{\"position\":0}").andExpect(status().isOk());
+        send(get("/Board/" + boardId), token, null)
+                .andExpect(jsonPath("$.columns[*].title", is(java.util.List.of("C", "A", "B"))))
+                .andExpect(jsonPath("$.columns[*].position", is(java.util.List.of(0, 1, 2))));
+
+        // Apagar uma coluna renumera as restantes.
+        send(delete("/BoardColumn/" + c), token, null).andExpect(status().isNoContent());
+        send(get("/Board/" + boardId), token, null)
+                .andExpect(jsonPath("$.columns[*].title", is(java.util.List.of("A", "B"))))
+                .andExpect(jsonPath("$.columns[*].position", is(java.util.List.of(0, 1))));
+    }
+
+    @Test
     void boardFlow() throws Exception {
         String ana = register("ana-" + UUID.randomUUID() + "@email.com");
         String bia = register("bia-" + UUID.randomUUID() + "@email.com");

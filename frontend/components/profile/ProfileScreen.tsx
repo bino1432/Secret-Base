@@ -4,11 +4,14 @@ import { useState } from "react";
 import { api, errorKey, isStatus, type ErrorKey } from "@/lib/api";
 import { initials, type Profile } from "@/lib/data";
 import { LANGUAGES, type Lang } from "@/lib/i18n";
+import { LIMITS } from "@/lib/limits";
 import { setLang, setProfile, setTheme, useAppState, useT, type Theme } from "@/lib/store";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { CheckIcon } from "@/components/ui/Icons";
 import { ErrorBanner } from "@/components/ui/Status";
 import { btnPrimary, inputBase } from "@/components/ui/styles";
+import DeleteAccountSection from "./DeleteAccountSection";
+import PasswordSection from "./PasswordSection";
 
 type ProfileForm = Omit<Profile, "id">;
 
@@ -22,7 +25,8 @@ export default function ProfileScreen() {
   const [draft, setDraft] = useState<ProfileForm | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(null);
+  // 400 aqui quase sempre é e-mail inválido (os outros campos têm limite no próprio input).
+  const [error, setError] = useState<ErrorKey | "errEmail" | null>(null);
   const form: ProfileForm = draft ?? profile ?? EMPTY_FORM;
 
   const save = async () => {
@@ -33,7 +37,7 @@ export default function ProfileScreen() {
       setDraft(null);
       setSaved(true);
     } catch (err) {
-      setError(isStatus(err, 409) ? "errEmailTaken" : errorKey(err));
+      setError(isStatus(err, 409) ? "errEmailTaken" : isStatus(err, 400) ? "errEmail" : errorKey(err));
     }
     setSaving(false);
   };
@@ -70,11 +74,11 @@ export default function ProfileScreen() {
           </div>
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
-          <TextField label={t.fullName} autoComplete="name" value={form.name} onChange={change("name")} />
-          <TextField label={t.email} type="email" autoComplete="email" value={form.email} onChange={change("email")} />
-          <TextField label={t.role} value={form.role} onChange={change("role")} />
+          <TextField label={t.fullName} autoComplete="name" maxLength={LIMITS.userName} value={form.name} onChange={change("name")} />
+          <TextField label={t.email} type="email" autoComplete="email" maxLength={LIMITS.email} value={form.email} onChange={change("email")} />
+          <TextField label={t.role} maxLength={LIMITS.role} value={form.role} onChange={change("role")} />
         </div>
-        <TextAreaField label={t.bio} value={form.bio} onChange={change("bio")} />
+        <TextAreaField label={t.bio} maxLength={LIMITS.bio} value={form.bio} onChange={change("bio")} />
       </section>
 
       <section className={`${card} gap-[18px]`}>
@@ -135,6 +139,9 @@ export default function ProfileScreen() {
           </span>
         )}
       </div>
+
+      <PasswordSection cardClass={card} />
+      <DeleteAccountSection cardClass={card} />
     </div>
   );
 }

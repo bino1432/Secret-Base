@@ -22,4 +22,7 @@ public class User {
     private String role;
     @Column(length = 1000)
     private String bio;
+    /** Sobe a cada troca de senha; tokens com versão antiga deixam de valer. */
+    @Column(nullable = false)
+    private Integer tokenVersion = 0;
 }

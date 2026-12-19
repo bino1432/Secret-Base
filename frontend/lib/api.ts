@@ -19,11 +19,16 @@ export class ApiError extends Error {
 export const isStatus = (error: unknown, status: number) => error instanceof ApiError && error.status === status;
 
 /** Mensagem traduzida para mostrar ao usuário quando uma ação falha. */
-export function errorKey(error: unknown): "errNetwork" | "errSave" {
-  return isStatus(error, 0) ? "errNetwork" : "errSave";
+export function errorKey(error: unknown): "errNetwork" | "errSave" | "errTooMany" {
+  if (isStatus(error, 0)) return "errNetwork";
+  if (isStatus(error, 429)) return "errTooMany";
+  return "errSave";
 }
 
-export type ErrorKey = keyof Pick<Dictionary, "errNetwork" | "errSave" | "errLoad" | "errLogin" | "errEmailTaken">;
+export type ErrorKey = keyof Pick<
+  Dictionary,
+  "errNetwork" | "errSave" | "errLoad" | "errLogin" | "errEmailTaken" | "errTooMany" | "errPwCurrent"
+>;
 
 async function request<T>(method: string, path: string, body?: unknown, { auth = true } = {}): Promise<T> {
   const token = auth ? getToken() : null;
@@ -80,6 +85,10 @@ export const api = {
 
   me: () => request<ApiUser>("GET", "/User/me").then(toProfile),
   updateMe: (p: Omit<Profile, "id">) => request<ApiUser>("PUT", "/User/me", p).then(toProfile),
+  /** Troca a senha; os outros tokens deixam de valer e a resposta traz um token novo. */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<ApiAuth>("PUT", "/User/me/password", { currentPassword, newPassword }).then(toSession),
+  deleteAccount: (password: string) => request<void>("DELETE", "/User/me", { password }),
 
   listProjects: () => request<ApiBoard[]>("GET", "/Board").then((list) => list.map(toProject)),
   getProject: (id: number) => request<ApiBoard>("GET", `/Board/${id}`).then(toProject),
@@ -91,6 +100,8 @@ export const api = {
   createColumn: (boardId: number, title: string) =>
     request<ApiColumn>("POST", "/BoardColumn", { boardId, title }).then(toColumn),
   renameColumn: (id: number, title: string) => request<ApiColumn>("PUT", `/BoardColumn/${id}`, { title }).then(toColumn),
+  moveColumn: (id: number, position: number) =>
+    request<ApiColumn>("PUT", `/BoardColumn/${id}/move`, { position }).then(toColumn),
   deleteColumn: (id: number) => request<void>("DELETE", `/BoardColumn/${id}`),
 
   createCard: (columnId: number, title: string) => request<ApiCard>("POST", "/Card", { columnId, title }).then(toCard),
