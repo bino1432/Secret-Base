@@ -1,8 +1,27 @@
 "use client";
 
+import {
+  closestCenter,
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  pointerWithin,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorKey, isStatus, type ErrorKey } from "@/lib/api";
 import { projectInitial, type Card, type Column, type Project } from "@/lib/data";
 import { useT } from "@/lib/store";
@@ -11,8 +30,9 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import { ErrorBanner, Loading } from "@/components/ui/Status";
 import { btnGhost, btnOutline, btnPrimary } from "@/components/ui/styles";
 import ProjectModal from "@/components/projects/ProjectModal";
-import BoardColumn from "./BoardColumn";
+import BoardColumn, { columnDndId } from "./BoardColumn";
 import CardModal from "./CardModal";
+import { TaskCardOverlay } from "./TaskCard";
 
 type ModalState =
   | { kind: "project" }
@@ -20,33 +40,37 @@ type ModalState =
   | { kind: "deleteColumn"; column: Column }
   | null;
 
-/** Remove o cartão de onde estiver e o insere na coluna de destino (antes de `beforeId`, ou no fim). */
-function moveCard(project: Project, cardId: number, toColumnId: number, beforeId: number | null): Project {
-  let moving: Card | undefined;
-  const stripped = project.columns.map((col) => {
-    const hit = col.cards.find((k) => k.id === cardId);
-    if (!hit) return col;
-    moving = hit;
-    return { ...col, cards: col.cards.filter((k) => k.id !== cardId) };
-  });
-  if (!moving) return project;
-  const card = moving;
-  return {
-    ...project,
-    columns: stripped.map((col) => {
-      if (col.id !== toColumnId) return col;
-      const cards = [...col.cards];
-      const index = beforeId ? cards.findIndex((k) => k.id === beforeId) : -1;
-      if (index > -1) cards.splice(index, 0, card);
-      else cards.push(card);
-      return { ...col, cards };
-    }),
-  };
+/** "card-12" → { kind: "card", id: 12 }; "col-3" → { kind: "col", id: 3 }. */
+function parseDndId(id: UniqueIdentifier) {
+  const [kind, raw] = String(id).split("-");
+  return { kind: kind as "card" | "col", id: Number(raw) };
 }
+
+const columnOfCard = (project: Project, cardId: number) =>
+  project.columns.find((col) => col.cards.some((k) => k.id === cardId));
 
 function mapColumn(project: Project, columnId: number, fn: (col: Column) => Column): Project {
   return { ...project, columns: project.columns.map((col) => (col.id === columnId ? fn(col) : col)) };
 }
+
+/**
+ * Coluna arrastada só "enxerga" outras colunas. Cartão prefere o cartão sob o ponteiro, depois a
+ * coluna sob o ponteiro; sem ponteiro (teclado) usa o mais próximo.
+ */
+const collisionDetection: CollisionDetection = (args) => {
+  if (args.active.data.current?.type === "column") {
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) => c.data.current?.type === "column"),
+    });
+  }
+  const hits = pointerWithin(args);
+  if (hits.length) {
+    const cards = hits.filter((hit) => String(hit.id).startsWith("card-"));
+    return cards.length ? cards : hits;
+  }
+  return closestCorners(args);
+};
 
 export default function BoardScreen() {
   const t = useT();
@@ -59,9 +83,19 @@ export default function BoardScreen() {
   const [attempt, setAttempt] = useState(0);
   const [rename, setRename] = useState<{ columnId: number; draft: string } | null>(null);
   const [newCard, setNewCard] = useState<{ columnId: number; draft: string } | null>(null);
-  const [draggingId, setDraggingId] = useState<number | null>(null);
-  const [overColumnId, setOverColumnId] = useState<number | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
+  /** Item em arraste ("card-12" / "col-3"). */
+  const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
+  /** Quadro como estava ao começar o arraste: para desfazer (Esc) e saber se algo mudou. */
+  const dragStart = useRef<Project | null>(null);
+
+  const sensors = useSensors(
+    // Mouse: só começa a arrastar depois de 5px, para cliques nos botões continuarem funcionando.
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Toque: segurar 200ms para arrastar; um toque rápido ainda rola a página.
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -142,22 +176,103 @@ export default function BoardScreen() {
     run(() => api.deleteCard(cardId));
   };
 
-  const dropCard = (cardId: number, toColumnId: number, beforeId: number | null) => {
-    if (beforeId === cardId) return;
-    const moved = moveCard(project, cardId, toColumnId, beforeId);
-    const position = moved.columns.find((col) => col.id === toColumnId)?.cards.findIndex((k) => k.id === cardId) ?? -1;
-    if (position < 0) return;
-    // Mostra a mudança na hora e salva em seguida.
-    setProject(moved);
-    run(async () => {
-      await api.moveCard(cardId, toColumnId, position);
+  // ---- Arrastar e soltar -------------------------------------------------
+  // Cartão indo para outra coluna: muda no estado já durante o arraste (onDragOver), para a coluna
+  // de destino abrir espaço. A ordem final e a chamada à API ficam para o onDragEnd.
+
+  const dndName = (id: UniqueIdentifier | undefined) => {
+    if (id === undefined) return "";
+    const { kind, id: n } = parseDndId(id);
+    if (kind === "col") return project.columns.find((col) => col.id === n)?.title ?? "";
+    return project.columns.flatMap((col) => col.cards).find((k) => k.id === n)?.title ?? "";
+  };
+
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => t.dndPick(dndName(active.id)),
+    onDragOver: ({ over }) => (over ? t.dndOver(dndName(over.id)) : undefined),
+    onDragEnd: ({ active }) => t.dndDrop(dndName(active.id)),
+    onDragCancel: () => t.dndCancel,
+  };
+
+  const onDragStart = ({ active }: DragStartEvent) => {
+    dragStart.current = project;
+    setActiveId(active.id);
+  };
+
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return;
+    const a = parseDndId(active.id);
+    if (a.kind !== "card") return;
+    const o = parseDndId(over.id);
+    setProject((p) => {
+      if (!p) return p;
+      const from = columnOfCard(p, a.id);
+      const to = o.kind === "col" ? p.columns.find((col) => col.id === o.id) : columnOfCard(p, o.id);
+      if (!from || !to || from.id === to.id) return p;
+      const card = from.cards.find((k) => k.id === a.id)!;
+      const index = o.kind === "card" ? to.cards.findIndex((k) => k.id === o.id) : to.cards.length;
+      return {
+        ...p,
+        columns: p.columns.map((col) => {
+          if (col.id === from.id) return { ...col, cards: col.cards.filter((k) => k.id !== a.id) };
+          if (col.id === to.id) return { ...col, cards: [...col.cards.slice(0, index), card, ...col.cards.slice(index)] };
+          return col;
+        }),
+      };
     });
   };
 
-  const endDrag = () => {
-    setDraggingId(null);
-    setOverColumnId(null);
+  const onDragCancel = () => {
+    if (dragStart.current) setProject(dragStart.current);
+    dragStart.current = null;
+    setActiveId(null);
   };
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const before = dragStart.current;
+    dragStart.current = null;
+    setActiveId(null);
+    if (!before) return;
+    if (!over) {
+      setProject(before);
+      return;
+    }
+    const a = parseDndId(active.id);
+    const o = parseDndId(over.id);
+
+    if (a.kind === "col") {
+      const from = project.columns.findIndex((col) => col.id === a.id);
+      const overColumnId = o.kind === "col" ? o.id : columnOfCard(project, o.id)?.id;
+      const to = project.columns.findIndex((col) => col.id === overColumnId);
+      if (from < 0 || to < 0 || from === to) return;
+      setProject({ ...project, columns: arrayMove(project.columns, from, to) });
+      run(async () => {
+        await api.moveColumn(a.id, to);
+      });
+      return;
+    }
+
+    const column = columnOfCard(project, a.id);
+    if (!column) return;
+    const from = column.cards.findIndex((k) => k.id === a.id);
+    const overIndex = o.kind === "card" ? column.cards.findIndex((k) => k.id === o.id) : -1;
+    const to = overIndex >= 0 ? overIndex : from;
+    if (to !== from) setProject(mapColumn(project, column.id, (col) => ({ ...col, cards: arrayMove(col.cards, from, to) })));
+
+    const original = columnOfCard(before, a.id);
+    const originalIndex = original?.cards.findIndex((k) => k.id === a.id);
+    if (original?.id === column.id && originalIndex === to) return;
+    // Mostrou a mudança na hora; agora salva (se falhar, run() recarrega o quadro do servidor).
+    run(async () => {
+      await api.moveCard(a.id, column.id, to);
+    });
+  };
+
+  const activeCard =
+    activeId !== null && parseDndId(activeId).kind === "card"
+      ? project.columns.flatMap((col) => col.cards).find((k) => k.id === parseDndId(activeId).id)
+      : undefined;
+  const activeCardColumnId = activeCard ? columnOfCard(project, activeCard.id)?.id : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -198,46 +313,50 @@ export default function BoardScreen() {
         {t.dragHint}
       </p>
 
-      <div className="flex items-start gap-4 overflow-x-auto pb-4">
-        {project.columns.map((column) => (
-          <BoardColumn
-            key={column.id}
-            column={column}
-            draggingCardId={draggingId}
-            isDropTarget={draggingId !== null && overColumnId === column.id}
-            titleDraft={rename?.columnId === column.id ? rename.draft : null}
-            cardDraft={newCard?.columnId === column.id ? newCard.draft : null}
-            onTitleDraftChange={(draft) => setRename({ columnId: column.id, draft })}
-            onStartRename={() => setRename({ columnId: column.id, draft: column.title })}
-            onSaveRename={saveRename}
-            onCancelRename={() => setRename(null)}
-            onDelete={() => setModal({ kind: "deleteColumn", column })}
-            onCardDraftChange={(draft) => setNewCard({ columnId: column.id, draft })}
-            onStartAddCard={() => setNewCard({ columnId: column.id, draft: "" })}
-            onAddCard={addCard}
-            onCancelAddCard={() => setNewCard(null)}
-            onDragOverColumn={() => {
-              if (overColumnId !== column.id) setOverColumnId(column.id);
-            }}
-            onDropCard={(beforeId) => {
-              if (draggingId !== null) dropCard(draggingId, column.id, beforeId);
-              endDrag();
-            }}
-            onCardDragStart={(card) => setDraggingId(card.id)}
-            onCardDragEnd={endDrag}
-            onEditCard={(card) => setModal({ kind: "card", columnId: column.id, card })}
-            onDeleteCard={(card) => deleteCard(column.id, card.id)}
-          />
-        ))}
-        <button
-          type="button"
-          onClick={addColumn}
-          className="flex h-14 flex-[0_0_260px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-transparent font-semibold text-muted transition-colors hover:border-primary hover:text-fg"
-        >
-          <PlusIcon />
-          {t.addColumn}
-        </button>
-      </div>
+      <DndContext
+        id="board-dnd"
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        accessibility={{ announcements, screenReaderInstructions: { draggable: t.dndInstructions } }}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={onDragCancel}
+      >
+        <div className="flex items-start gap-4 overflow-x-auto pb-4">
+          <SortableContext items={project.columns.map((col) => columnDndId(col.id))} strategy={horizontalListSortingStrategy}>
+            {project.columns.map((column) => (
+              <BoardColumn
+                key={column.id}
+                column={column}
+                isDropTarget={activeCardColumnId === column.id}
+                titleDraft={rename?.columnId === column.id ? rename.draft : null}
+                cardDraft={newCard?.columnId === column.id ? newCard.draft : null}
+                onTitleDraftChange={(draft) => setRename({ columnId: column.id, draft })}
+                onStartRename={() => setRename({ columnId: column.id, draft: column.title })}
+                onSaveRename={saveRename}
+                onCancelRename={() => setRename(null)}
+                onDelete={() => setModal({ kind: "deleteColumn", column })}
+                onCardDraftChange={(draft) => setNewCard({ columnId: column.id, draft })}
+                onStartAddCard={() => setNewCard({ columnId: column.id, draft: "" })}
+                onAddCard={addCard}
+                onCancelAddCard={() => setNewCard(null)}
+                onEditCard={(card) => setModal({ kind: "card", columnId: column.id, card })}
+                onDeleteCard={(card) => deleteCard(column.id, card.id)}
+              />
+            ))}
+          </SortableContext>
+          <button
+            type="button"
+            onClick={addColumn}
+            className="flex h-14 flex-[0_0_260px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-transparent font-semibold text-muted transition-colors hover:border-primary hover:text-fg"
+          >
+            <PlusIcon />
+            {t.addColumn}
+          </button>
+        </div>
+        <DragOverlay>{activeCard ? <TaskCardOverlay card={activeCard} /> : null}</DragOverlay>
+      </DndContext>
 
       {modal?.kind === "project" && (
         <ProjectModal

@@ -18,4 +18,6 @@ public interface CardRepository extends JpaRepository<Card, Integer> {
     void deleteByBoardColumnId(Integer columnId);
 
     void deleteByBoardColumnBoardId(Integer boardId);
+
+    void deleteByBoardColumnBoardUserId(Integer userId);
 }

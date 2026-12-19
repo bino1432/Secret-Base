@@ -1,0 +1,18 @@
+# O Caddy pega e renova o certificado HTTPS sozinho (o DNS do domínio precisa apontar para a VPS).
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# /api/auth/login → back-end em /auth/login (handle_path tira o prefixo).
+	handle_path /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

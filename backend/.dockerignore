@@ -1,0 +1,7 @@
+target/
+.idea/
+.vscode/
+*.iml
+HELP.md
+# Sobrescrita local com segredos: nunca vai para a imagem.
+src/main/resources/application.properties

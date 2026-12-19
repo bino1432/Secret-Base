@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Card } from "@/lib/data";
+import { LIMITS } from "@/lib/limits";
 import { useT } from "@/lib/store";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
@@ -31,9 +32,9 @@ export default function CardModal({ card, onSave, onDelete, onClose }: CardModal
         onSave({ title, desc: form.desc, tag: form.tag.trim() });
       }}
     >
-      <TextField label={t.title} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-      <TextAreaField label={t.description} rows={4} value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} />
-      <TextField label={t.tag} value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} />
+      <TextField label={t.title} required maxLength={LIMITS.cardTitle} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+      <TextAreaField label={t.description} rows={4} maxLength={LIMITS.cardDesc} value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} />
+      <TextField label={t.tag} maxLength={LIMITS.cardTag} value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} />
       <div className="flex flex-wrap justify-between gap-2.5 pt-1.5">
         <button
           type="button"

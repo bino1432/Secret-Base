@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SWATCHES, type ProjectInput } from "@/lib/data";
+import { LIMITS } from "@/lib/limits";
 import { useT } from "@/lib/store";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
@@ -34,8 +35,8 @@ export default function ProjectModal({ mode, initial, onSave, onClose }: Project
         onSave({ ...form, name });
       }}
     >
-      <TextField label={t.name} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-      <TextAreaField label={t.description} value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} />
+      <TextField label={t.name} required maxLength={LIMITS.projectName} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      <TextAreaField label={t.description} maxLength={LIMITS.projectDesc} value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} />
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="pb-2 text-sm font-medium">{t.color}</legend>
         <div className="flex flex-wrap gap-2.5">

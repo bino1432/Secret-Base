@@ -1,36 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Secret Base — frontend
 
-## Getting Started
-
-First, run the development server:
+Next.js app (App Router, Cache Components) for Secret Base. See the [root README](../README.md) for the full setup.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000, talks to the API at http://localhost:8080
+npm run lint
+npm run build    # production build (output: "standalone", used by the Dockerfile)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable              | Default                 | Notes |
+|-----------------------|-------------------------|-------|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8080` | API address as seen by the browser. Read at **build** time (bundle + CSP). In Docker it is `/api` (same origin, behind Caddy). |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Where things live:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `lib/api.ts`: every backend call, and the mapping between API and UI types.
+- `lib/limits.ts`: field length limits. Keep them equal to the backend DTO `@Size` annotations.
+- `lib/i18n.ts`: all UI strings (pt, en, es).
+- `lib/legal.ts`: **draft** terms of use and privacy policy. Review them and fill in the placeholders before going public.
+- `components/board/`: the board, with drag and drop via `@dnd-kit` (mouse, touch, keyboard).
+- `next.config.ts`: security headers and CSP.

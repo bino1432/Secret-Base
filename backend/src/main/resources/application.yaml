@@ -1,0 +1,53 @@
+# Configuração padrão, versionada. Tudo que muda entre ambientes vem de variáveis de ambiente.
+# Para desenvolvimento local você pode sobrescrever qualquer valor em
+# src/main/resources/application.properties (ignorado pelo git; tem prioridade sobre este arquivo).
+spring:
+  application:
+    name: secret-base
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/secret_base?createDatabaseIfNotExist=true}
+    username: ${DB_USERNAME:secretbase}
+    password: ${DB_PASSWORD:secretbase}
+  jpa:
+    # O esquema é criado pelas migrações do Flyway (src/main/resources/db/migration);
+    # o Hibernate só confere se as entidades batem com o banco.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    # Bancos criados antes do Flyway (pelo antigo ddl-auto=update) são marcados como já estando na V1.
+    baseline-on-migrate: true
+    baseline-version: 1
+  mvc:
+    # Erros saem como application/problem+json, com a mensagem no campo "detail".
+    problemdetails:
+      enabled: true
+
+server:
+  # Atrás do proxy (Caddy), usa o IP real do cliente vindo de X-Forwarded-For.
+  forward-headers-strategy: native
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  jwt:
+    # Obrigatório, mínimo 32 caracteres. Gere com: openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    expiration-hours: ${JWT_EXPIRATION_HOURS:168}
+  cors:
+    # Endereço(s) do front-end que podem chamar a API, separados por vírgula.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  auth:
+    rate-limit:
+      # Tentativas de login/cadastro/troca de senha por IP dentro da janela.
+      max-attempts: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:10}
+      window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
