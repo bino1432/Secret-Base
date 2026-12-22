@@ -7,9 +7,9 @@ import type { Lang } from "./i18n";
  */
 
 /** TODO: quem opera o serviço (pessoa física ou empresa) — aparece como controlador dos dados (LGPD). */
-export const LEGAL_OPERATOR = "[NOME DO RESPONSÁVEL PELO SERVIÇO]";
+export const LEGAL_OPERATOR = "Bernardo Planinscheck Zapelini";
 /** TODO: e-mail para pedidos de privacidade e dúvidas sobre os termos. */
-export const LEGAL_CONTACT = "[E-MAIL DE CONTATO]";
+export const LEGAL_CONTACT = "bernardozplz@gmail.com";
 /** Data da última revisão dos textos (AAAA-MM-DD). Atualize ao mudar qualquer parte. */
 export const LEGAL_UPDATED = "2026-12-19";
 
