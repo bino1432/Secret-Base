@@ -30,6 +30,7 @@
 | Database   | MySQL 8.4, Flyway migrations            |
 | Auth       | JWT (HS256)                             |
 | DevOps     | Docker, Docker Compose, Caddy (HTTPS), GitHub Actions |
+| Hosting    | Vercel, Render, TiDB Cloud (free) or any VPS |
 
 ---
 
@@ -40,6 +41,8 @@ secret-base/
 ├── backend/     # Spring Boot REST API
 ├── frontend/    # Next.js application
 ├── docs/        # Diagrams, wireframes, screenshots
+├── .github/     # CI (tests, lint, build, Docker images)
+├── docker-compose.yml + Caddyfile + .env.example   # VPS deploy
 └── README.md
 ```
 
@@ -86,7 +89,56 @@ cd frontend && npm install && npm run dev
 
 ---
 
-## 🚀 Deploying (Docker Compose on a VPS)
+## 🚀 Deploying
+
+There are two supported ways to put Secret Base online:
+
+| | Free (Vercel + Render + TiDB Cloud) | VPS (Docker Compose) |
+|---|---|---|
+| Cost | $0 | ~€4–5/month for the server |
+| Speed | The backend sleeps after 15 min idle; the first request then takes 1–2 min | Always on |
+| Address | `https://<app>.vercel.app` | Your own domain, HTTPS via Caddy |
+| Best for | Letting people try the app | Real use |
+
+Both read every secret from environment variables. Nothing secret is committed.
+
+### 🆓 Option A: free (Vercel + Render + TiDB Cloud)
+
+Do it in this order, since each step needs a value from the previous one.
+
+1. **Database: [TiDB Cloud](https://tidbcloud.com)** (MySQL-compatible, free Starter plan)
+   - Create a **Starter** cluster in **AWS us-east-1 (N. Virginia)**.
+   - Click **Connect** → **Generate Password**. Note the host, the user (it looks like `xxxx.root`) and the password.
+   - Your database URL is:
+     ```
+     jdbc:mysql://<host>:4000/secret_base?createDatabaseIfNotExist=true&sslMode=VERIFY_IDENTITY&enabledTLSProtocols=TLSv1.2,TLSv1.3
+     ```
+2. **Backend: [Render](https://render.com)** (free web service)
+   - **New → Web Service** → this repo, language **Docker**, branch `main`, root directory `backend`,
+     region **Virginia**, instance type **Free**.
+   - Health check path: `/actuator/health`.
+   - Environment variables:
+
+     | Key | Value |
+     |---|---|
+     | `DB_URL` | the URL from step 1 |
+     | `DB_USERNAME` / `DB_PASSWORD` | from TiDB |
+     | `JWT_SECRET` | 32+ random characters, e.g. `openssl rand -base64 48` |
+     | `CORS_ALLOWED_ORIGINS` | the Vercel URL from step 3 (use `http://localhost:3000` until you have it) |
+     | `JAVA_OPTS` | `-Xmx256m -XX:MaxMetaspaceSize=160m -Xss512k -XX:+UseSerialGC` (keeps the JVM inside 512 MB) |
+
+   - Check it: `https://<service>.onrender.com/actuator/health` should return `{"status":"UP"}`.
+     Flyway creates the tables on the first start. The backend reads its port from `PORT`, which Render sets.
+3. **Frontend: [Vercel](https://vercel.com)** (Hobby plan)
+   - **Add New → Project** → this repo, root directory `frontend`.
+   - Environment variable `NEXT_PUBLIC_API_URL=https://<service>.onrender.com`, with no trailing slash.
+     It is baked in at build time, so changing it requires a redeploy.
+4. **Back on Render**, set `CORS_ALLOWED_ORIGINS` to the Vercel URL and redeploy.
+
+After that, every merge to `main` redeploys both automatically. While the backend wakes up, the frontend shows
+a "server is waking up" message.
+
+### 🖥️ Option B: VPS (Docker Compose)
 
 `docker-compose.yml` runs MySQL, the backend, the frontend, and **Caddy**, which gets and renews the HTTPS
 certificate automatically. The browser only talks to Caddy: `/` goes to the frontend and `/api/*` to the backend,
@@ -108,21 +160,10 @@ docker compose exec -T db sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" secr
 ```
 Keep copies off the server. The privacy policy says backups are kept for up to 30 days.
 
-## 🆓 Free deploy (Vercel + Render + Aiven)
+### ✅ Before going public
 
-No server to manage, no cost. The trade-off: Render's free backend sleeps after 15 minutes without traffic and
-takes about a minute to wake up (the frontend shows a "waking up" message meanwhile).
-
-| Part | Service | Settings |
-|---|---|---|
-| MySQL | [TiDB Cloud](https://tidbcloud.com) Starter (MySQL-compatible, free) | Region AWS `us-east-1`; user looks like `xxxx.root` |
-| Backend | [Render](https://render.com) free web service, Docker, root directory `backend`, region Virginia | `DB_URL=jdbc:mysql://<host>:4000/secret_base?createDatabaseIfNotExist=true&sslMode=VERIFY_IDENTITY&enabledTLSProtocols=TLSv1.2,TLSv1.3`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS=https://<app>.vercel.app`, `JAVA_OPTS=-Xmx256m -XX:MaxMetaspaceSize=160m -Xss512k -XX:+UseSerialGC`; health check path `/actuator/health` |
-| Frontend | [Vercel](https://vercel.com) Hobby, root directory `frontend` | `NEXT_PUBLIC_API_URL=https://<service>.onrender.com` (changing it requires a redeploy) |
-
-Flyway creates the tables on the backend's first start. The backend reads its port from `PORT`, which Render sets.
-
-**Before going public:** review and complete the draft legal texts in [`frontend/lib/legal.ts`](frontend/lib/legal.ts)
-(operator name and contact email are placeholders). They are a starting point, not legal advice.
+Review and complete the draft legal texts in [`frontend/lib/legal.ts`](frontend/lib/legal.ts). The operator
+name and contact email are placeholders. The texts are a starting point, not legal advice.
 
 ---
 ## 📄 License

@@ -30,7 +30,7 @@ export function Loading() {
 
 /**
  * Aviso que aparece quando uma requisição demora: no plano grátis do Render o back-end
- * dorme depois de 15 min sem uso e leva perto de 1 minuto para acordar.
+ * dorme depois de 15 min sem uso e leva de 1 a 2 minutos para acordar.
  */
 export function SlowHint({ active }: { active: boolean }) {
   const t = useT();
