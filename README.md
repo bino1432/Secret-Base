@@ -4,6 +4,8 @@
 
 **Secret Base** is a full-stack project management app inspired by Kanban boards. Create boards, organize work in columns, and move cards as your tasks progress. The name is a tribute to the hideout in Naoki Urasawa's *20th Century Boys*, where friends gathered to make their plans.
 
+🌐 **Live demo:** [secret-base-ten.vercel.app](https://secret-base-ten.vercel.app/). Free hosting, so the first request after a while may take 1–2 minutes while the server wakes up.
+
 ---
 
 ## ✨ Features
