@@ -115,8 +115,8 @@ takes about a minute to wake up (the frontend shows a "waking up" message meanwh
 
 | Part | Service | Settings |
 |---|---|---|
-| MySQL | [Aiven](https://aiven.io) free plan | Database `defaultdb`, user `avnadmin` |
-| Backend | [Render](https://render.com) free web service, Docker, root directory `backend` | `DB_URL=jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS=https://<app>.vercel.app`, `JAVA_OPTS=-Xmx256m -XX:MaxMetaspaceSize=160m -Xss512k -XX:+UseSerialGC`; health check path `/actuator/health` |
+| MySQL | [TiDB Cloud](https://tidbcloud.com) Starter (MySQL-compatible, free) | Region AWS `us-east-1`; user looks like `xxxx.root` |
+| Backend | [Render](https://render.com) free web service, Docker, root directory `backend`, region Virginia | `DB_URL=jdbc:mysql://<host>:4000/secret_base?createDatabaseIfNotExist=true&sslMode=VERIFY_IDENTITY&enabledTLSProtocols=TLSv1.2,TLSv1.3`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS=https://<app>.vercel.app`, `JAVA_OPTS=-Xmx256m -XX:MaxMetaspaceSize=160m -Xss512k -XX:+UseSerialGC`; health check path `/actuator/health` |
 | Frontend | [Vercel](https://vercel.com) Hobby, root directory `frontend` | `NEXT_PUBLIC_API_URL=https://<service>.onrender.com` (changing it requires a redeploy) |
 
 Flyway creates the tables on the backend's first start. The backend reads its port from `PORT`, which Render sets.
