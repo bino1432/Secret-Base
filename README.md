@@ -108,6 +108,19 @@ docker compose exec -T db sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" secr
 ```
 Keep copies off the server. The privacy policy says backups are kept for up to 30 days.
 
+## 🆓 Free deploy (Vercel + Render + Aiven)
+
+No server to manage, no cost. The trade-off: Render's free backend sleeps after 15 minutes without traffic and
+takes about a minute to wake up (the frontend shows a "waking up" message meanwhile).
+
+| Part | Service | Settings |
+|---|---|---|
+| MySQL | [Aiven](https://aiven.io) free plan | Database `defaultdb`, user `avnadmin` |
+| Backend | [Render](https://render.com) free web service, Docker, root directory `backend` | `DB_URL=jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS=https://<app>.vercel.app`, `JAVA_OPTS=-Xmx256m -XX:MaxMetaspaceSize=160m -Xss512k -XX:+UseSerialGC`; health check path `/actuator/health` |
+| Frontend | [Vercel](https://vercel.com) Hobby, root directory `frontend` | `NEXT_PUBLIC_API_URL=https://<service>.onrender.com` (changing it requires a redeploy) |
+
+Flyway creates the tables on the backend's first start. The backend reads its port from `PORT`, which Render sets.
+
 **Before going public:** review and complete the draft legal texts in [`frontend/lib/legal.ts`](frontend/lib/legal.ts)
 (operator name and contact email are placeholders). They are a starting point, not legal advice.
 

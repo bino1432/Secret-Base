@@ -9,6 +9,7 @@ import { LIMITS, passwordTooLong } from "@/lib/limits";
 import { setSession, useT } from "@/lib/store";
 import { TextField } from "@/components/ui/Field";
 import { btnPrimary } from "@/components/ui/styles";
+import { SlowHint } from "@/components/ui/Status";
 import { AuthHeading, AuthLayout, authCard, authInput } from "./AuthLayout";
 
 type SignupForm = { name: string; email: string; password: string; confirm: string; terms: boolean };
@@ -135,6 +136,7 @@ export default function SignupScreen() {
         <button type="submit" disabled={sending} className={`${btnPrimary} h-12 disabled:cursor-wait disabled:opacity-70`}>
           {t.signupBtn}
         </button>
+        <SlowHint active={sending} />
         <p className="m-0 text-center text-sm text-muted">
           {t.haveAccount}{" "}
           <Link href="/entrar" className="font-semibold text-accent">

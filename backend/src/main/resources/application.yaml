@@ -24,6 +24,8 @@ spring:
       enabled: true
 
 server:
+  # Render (e outros PaaS) informam a porta em PORT; local e no Docker Compose fica 8080.
+  port: ${PORT:8080}
   # Atrás do proxy (Caddy), usa o IP real do cliente vindo de X-Forwarded-For.
   forward-headers-strategy: native
   shutdown: graceful
