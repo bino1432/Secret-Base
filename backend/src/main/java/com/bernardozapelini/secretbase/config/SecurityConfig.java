@@ -57,7 +57,11 @@ public class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origins:http://localhost:3000}") List<String> allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(allowedOrigins);
+        // Tolera "https://site.vercel.app/" com barra no fim ou espaços: a origem do navegador nunca tem barra.
+        config.setAllowedOrigins(allowedOrigins.stream()
+                .map(origin -> origin.trim().replaceAll("/+$", ""))
+                .filter(origin -> !origin.isEmpty())
+                .toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 

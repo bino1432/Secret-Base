@@ -8,6 +8,7 @@ import { LIMITS } from "@/lib/limits";
 import { setSession, useT } from "@/lib/store";
 import { TextField } from "@/components/ui/Field";
 import { btnPrimary } from "@/components/ui/styles";
+import { SlowHint } from "@/components/ui/Status";
 import { AuthHeading, AuthLayout, authCard, authInput } from "./AuthLayout";
 
 export default function LoginScreen() {
@@ -47,6 +48,7 @@ export default function LoginScreen() {
         <button type="submit" disabled={sending} className={`${btnPrimary} h-12 disabled:cursor-wait disabled:opacity-70`}>
           {t.loginBtn}
         </button>
+        <SlowHint active={sending} />
         <p className="m-0 text-center text-sm text-muted">
           {t.noAccount}{" "}
           <Link href="/criar-conta" className="font-semibold text-accent">

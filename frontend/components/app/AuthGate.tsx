@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, isStatus } from "@/lib/api";
 import { setProfile, useAppState, useHydrated, useT } from "@/lib/store";
-import { ErrorBanner, Loading } from "@/components/ui/Status";
+import { ErrorBanner, Loading, SlowHint } from "@/components/ui/Status";
 
 /**
  * Protege a área logada: sem token manda para /entrar; com token carrega o usuário
@@ -53,7 +53,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           }}
         />
       ) : (
-        <Loading />
+        <>
+          <Loading />
+          <SlowHint active />
+        </>
       )}
     </div>
   );
